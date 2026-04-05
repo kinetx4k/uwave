@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>uwave - Color Logic</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #080808;
+            background-image: radial-gradient(circle at 50% 50%, #1a1a1a 0%, #080808 100%);
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .bg-glow {
+            position: absolute;
+            width: 400px;
+            height: 400px;
+            background: rgba(255, 255, 255, 0.03);
+            filter: blur(100px);
+            border-radius: 50%;
+            z-index: -1;
+            animation: pulseBg 8s infinite alternate;
+        }
+
+        @keyframes pulseBg {
+            from { transform: scale(1); opacity: 0.3; }
+            to { transform: scale(1.5); opacity: 0.6; }
+        }
+
+        .game-card {
+            background-color: #000000;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 32px;
+            width: 95%;
+            max-width: 600px;
+            aspect-ratio: 1.2 / 1;
+            box-shadow: 0 40px 100px rgba(0, 0, 0, 0.8);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .is-mobile.game-card {
+            max-width: 450px;
+            aspect-ratio: 0.6 / 1;
+            max-height: 90vh;
+        }
+
+        .reveal {
+            animation: revealContent 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes revealContent {
+            from { opacity: 0; transform: translateY(30px) scale(0.95); filter: blur(15px); }
+            to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+        }
+
+        .sequence-tile {
+            border-radius: 16px;
+            height: 80px;
+            width: 80px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+
+        .option-tile {
+            border-radius: 16px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            border: 4px solid transparent;
+            height: 100%;
+            width: 100%;
+        }
+
+        .option-tile.active-nav {
+            border-color: white;
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);
+            z-index: 10;
+        }
+
+        .toggle-bg { background: #1a1a1a; border-radius: 20px; padding: 4px; display: flex; gap: 4px; }
+        .toggle-btn { padding: 4px 10px; border-radius: 16px; font-size: 9px; font-weight: 900; transition: all 0.3s; cursor: pointer; white-space: nowrap; }
+        .toggle-btn.active { background: white; color: black; }
+
+        .btn-circle {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #ffffff;
+            color: #000;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+        }
+
+        .btn-circle:hover { transform: scale(1.1); }
+
+        .timer-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 4px;
+            background: white;
+            transition: width 0.1s linear;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-glow"></div>
+
+    <div id="device-switcher-container" class="mb-6 z-50 reveal">
+        <div class="toggle-bg">
+            <div id="desktop-btn" class="toggle-btn active" onclick="setDevice('desktop')">DESKTOP</div>
+            <div id="mobile-btn" class="toggle-btn" onclick="setDevice('mobile')">MOBILE</div>
+        </div>
+    </div>
+
+    <div id="app" class="w-full px-4 flex justify-center">
+        <!-- Start Screen -->
+        <div id="start-screen" class="game-card flex flex-col justify-center px-16 reveal">
+            <h1 class="text-8xl font-black mb-2 tracking-tighter italic">uwave</h1>
+            <div id="highscore-display" class="text-zinc-500 font-bold uppercase text-[10px] mb-6 tracking-[0.3em]">Highscore: 0</div>
+            
+            <div class="max-w-sm">
+                <p class="text-zinc-400 text-sm mb-4 leading-relaxed">Predict the next color in the sequence based on logic.</p>
+                <p class="text-white text-lg font-bold mb-10 leading-snug">Look for shifts in Hue, Saturation or Lightness. WASD to move.</p>
+            </div>
+
+            <button onclick="startGame()" class="btn-circle" title="Start Game">
+                <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 3l14 9-14 9V3z"/></svg>
+            </button>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="game-card hidden p-8">
+            <div class="flex justify-between items-center mb-6">
+                <div class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Score: <span id="current-score">0</span></div>
+                <div id="type-label" class="text-[10px] font-black uppercase tracking-widest text-zinc-500 italic">Finding Pattern...</div>
+            </div>
+            
+            <div class="flex justify-center gap-4 mb-10">
+                <div id="seq-0" class="sequence-tile"></div>
+                <div id="seq-1" class="sequence-tile"></div>
+                <div id="seq-2" class="sequence-tile"></div>
+                <div class="sequence-tile border-2 border-dashed border-white/20 flex items-center justify-center text-3xl font-black text-white/20">?</div>
+            </div>
+            
+            <div class="grid grid-cols-2 grid-rows-2 gap-4 flex-1">
+                <div id="opt-0" class="option-tile active-nav" onclick="selectOption(0)"></div>
+                <div id="opt-1" class="option-tile" onclick="selectOption(1)"></div>
+                <div id="opt-2" class="option-tile" onclick="selectOption(2)"></div>
+                <div id="opt-3" class="option-tile" onclick="selectOption(3)"></div>
+            </div>
+
+            <div id="timer-progress" class="timer-bar" style="width: 100%"></div>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-screen" class="game-card hidden flex flex-col items-center justify-center px-16">
+            <h2 id="result-title" class="text-6xl font-black mb-4 tracking-tighter text-red-500">Broken Wave</h2>
+            <p id="result-desc" class="text-zinc-400 mb-10">You predicted 0 colors correctly.</p>
+            <button onclick="resetToMenu()" class="btn-circle">
+                <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <div class="fixed bottom-8 reveal">
+        <a href="https://discordapp.com/users/1056147064569987163" target="_blank" class="text-[10px] font-bold text-zinc-600 uppercase tracking-widest hover:text-white transition-colors">
+            Made by kinetx
+        </a>
+    </div>
+
+    <script>
+        let score = 0;
+        let sequence = [];
+        let options = [];
+        let correctIdx = 0;
+        let navIdx = 0;
+        let activeTimer = null;
+        let gameActive = false;
+        let startTime = 0;
+        let timeLimit = 8000;
+
+        function setDevice(device) {
+            const cards = document.querySelectorAll('.game-card');
+            cards.forEach(c => device === 'mobile' ? c.classList.add('is-mobile') : c.classList.remove('is-mobile'));
+            document.getElementById('desktop-btn').classList.toggle('active', device === 'desktop');
+            document.getElementById('mobile-btn').classList.toggle('active', device === 'mobile');
+        }
+
+        function startGame() {
+            score = 0;
+            timeLimit = 8000;
+            nextRound();
+        }
+
+        function nextRound() {
+            gameActive = true;
+            navIdx = 0;
+            showScreen('game-screen');
+            document.getElementById('current-score').innerText = score;
+            
+            generateSequence();
+            renderNav();
+            startTimer();
+        }
+
+        function generateSequence() {
+            const types = ['hue', 'sat', 'light'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            
+            let base = {
+                h: Math.floor(Math.random() * 360),
+                s: 30 + Math.floor(Math.random() * 40),
+                l: 30 + Math.floor(Math.random() * 40)
+            };
+
+            let delta = 0;
+            if (type === 'hue') delta = 20 + Math.floor(Math.random() * 30);
+            if (type === 'sat') delta = 10 + Math.floor(Math.random() * 15);
+            if (type === 'light') delta = 10 + Math.floor(Math.random() * 15);
+            
+            if (Math.random() > 0.5) delta *= -1;
+
+            sequence = [];
+            for (let i = 0; i < 4; i++) {
+                let color = { ...base };
+                if (type === 'hue') color.h = (base.h + delta * i + 360) % 360;
+                if (type === 'sat') color.s = Math.max(5, Math.min(95, base.s + delta * i));
+                if (type === 'light') color.l = Math.max(10, Math.min(90, base.l + delta * i));
+                sequence.push(color);
+            }
+
+            // Update UI sequence
+            for (let i = 0; i < 3; i++) {
+                document.getElementById(`seq-${i}`).style.backgroundColor = `hsl(${sequence[i].h}, ${sequence[i].s}%, ${sequence[i].l}%)`;
+            }
+
+            // Generate options
+            correctIdx = Math.floor(Math.random() * 4);
+            options = [];
+            for (let i = 0; i < 4; i++) {
+                if (i === correctIdx) {
+                    options.push(sequence[3]);
+                } else {
+                    // Wrong options: slightly off logic
+                    let wrong = { ...sequence[3] };
+                    const wrongDelta = (15 + Math.random() * 20) * (Math.random() > 0.5 ? 1 : -1);
+                    if (type === 'hue') wrong.h = (wrong.h + wrongDelta + 360) % 360;
+                    else if (type === 'sat') wrong.s = Math.max(0, Math.min(100, wrong.s + wrongDelta));
+                    else wrong.l = Math.max(0, Math.min(100, wrong.l + wrongDelta));
+                    options.push(wrong);
+                }
+                document.getElementById(`opt-${i}`).style.backgroundColor = `hsl(${options[i].h}, ${options[i].s}%, ${options[i].l}%)`;
+            }
+        }
+
+        function renderNav() {
+            for (let i = 0; i < 4; i++) {
+                document.getElementById(`opt-${i}`).classList.toggle('active-nav', i === navIdx);
+            }
+        }
+
+        function startTimer() {
+            if (activeTimer) clearInterval(activeTimer);
+            startTime = Date.now();
+            const currentLimit = Math.max(1500, timeLimit - (score * 150));
+            
+            activeTimer = setInterval(() => {
+                const elapsed = Date.now() - startTime;
+                const remaining = Math.max(0, 1 - (elapsed / currentLimit));
+                document.getElementById('timer-progress').style.width = (remaining * 100) + '%';
+                
+                if (remaining <= 0) {
+                    endGame('Time Up!');
+                }
+            }, 16);
+        }
+
+        function selectOption(idx) {
+            if (!gameActive) return;
+            if (idx === correctIdx) {
+                score++;
+                nextRound();
+            } else {
+                endGame('Wrong Logic!');
+            }
+        }
+
+        function endGame(reason) {
+            clearInterval(activeTimer);
+            gameActive = false;
+            showScreen('result-screen');
+            document.getElementById('result-title').innerText = reason;
+            document.getElementById('result-desc').innerText = `You predicted ${score} colors correctly.`;
+            
+            const hs = localStorage.getItem('uwave_hs') || 0;
+            if (score > hs) localStorage.setItem('uwave_hs', score);
+        }
+
+        function resetToMenu() {
+            showScreen('start-screen');
+            const hs = localStorage.getItem('uwave_hs') || 0;
+            document.getElementById('highscore-display').innerText = `Highscore: ${hs}`;
+        }
+
+        function showScreen(id) {
+            ['start-screen', 'game-screen', 'result-screen'].forEach(s => {
+                document.getElementById(s).classList.add('hidden');
+            });
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('reveal');
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (!gameActive) return;
+            
+            const key = e.key.toLowerCase();
+            let row = Math.floor(navIdx / 2);
+            let col = navIdx % 2;
+
+            if (key === 'w') row = 0;
+            if (key === 's') row = 1;
+            if (key === 'a') col = 0;
+            if (key === 'd') col = 1;
+            if (key === ' ' || key === 'enter') {
+                selectOption(navIdx);
+                return;
+            }
+
+            navIdx = row * 2 + col;
+            renderNav();
+        });
+
+        window.onload = resetToMenu;
+    </script>
+</body>
+</html>
